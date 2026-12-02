@@ -107,6 +107,16 @@ func (h *UserHandler) DeleteById(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user, err := h.userService.GetByID(id)
+	if err != nil {
+		if errors.Is(err, services.ErrUserNotFound) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	err = h.userService.DeleteById(id)
 	if err != nil {
 		if errors.Is(err, services.ErrUserNotFound) {
@@ -116,10 +126,14 @@ func (h *UserHandler) DeleteById(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+
 	go utils.LogUserAction("DELETE", id)
+	go utils.SendNotification(user.Email, "User deleted")
+
 	if h.integrationService != nil {
 		go h.integrationService.WriteAuditLog("DELETE", id)
 	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -163,7 +177,7 @@ func (h *UserHandler) UpdateById(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go utils.LogUserAction("UPDATE", id)
-	go utils.SendNotification(user.Email, "User update")
+	go utils.SendNotification(user.Email, "User updated")
 	if h.integrationService != nil {
 		go h.integrationService.WriteAuditLog("UPDATE", id)
 	}
