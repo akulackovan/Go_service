@@ -1,0 +1,39 @@
+services:
+  silo:
+    image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z
+    container_name: s3-silo
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    command: server /data --console-address ":9001"
+    volumes:
+      - silo_data:/data
+
+  app:
+    build: .
+    container_name: highload-service
+    ports:
+      - "8080:8080"
+    depends_on:
+      - silo
+    env_file:
+      - .env
+    environment:
+      RATE_LIMIT: ${RATE_LIMIT:-1000000}
+      RATE_BURST: ${RATE_BURST:-100}
+      
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    depends_on:
+      - app
+
+volumes:
+  silo_data:
